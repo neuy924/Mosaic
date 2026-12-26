@@ -1,4 +1,4 @@
-import {outputSize,framesFor,placement} from './geometry.js?v=0.1.0-g1.rc2';
+import {outputSize,layoutGeometry,placement} from './geometry.js?v=0.1.1-g1.rc1';
 export const imageSize=image=>[image.naturalWidth||image.width,image.naturalHeight||image.height];
 function roundedPath(ctx,x,y,w,h,r){
  r=Math.max(0,Math.min(r,w/2,h/2));ctx.beginPath();
@@ -12,7 +12,7 @@ export function drawFrame(ctx,source,asset,frame,radius){
 }
 export function scene(style){
  const [width,height]=outputSize(style.ratio,style.longEdge);
- return {width,height,frames:framesFor({width,height,count:style.assets.length,layout:style.layout,gap:style.gap,margin:style.margin}),radius:Math.min(width,height)*style.radius/100,bg:style.bg,transparent:style.transparent};
+ return {width,height,...layoutGeometry({width,height,count:style.assets.length,layout:style.layout,gap:style.gap,margin:style.margin,weights:style.weights}),radius:Math.min(width,height)*style.radius/100,bg:style.bg,transparent:style.transparent};
 }
 export function paintBackground(ctx,width,height,s,transparent){
  ctx.clearRect(0,0,width,height);if(!transparent){ctx.fillStyle=s.bg;ctx.fillRect(0,0,width,height);}

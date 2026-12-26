@@ -1,5 +1,5 @@
 // The deployment's immutable running build ID. Increment with version.json on every release.
-export const BUILD='0.1.0-g1.rc2';
+export const BUILD='0.1.1-g1.rc1';
 const validBuild=value=>typeof value==='string'&&value.length<=64&&/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(value);
 export async function checkHostedBuild({fetcher=globalThis.fetch,base=import.meta.url,current=BUILD,now=Date.now(),timeoutMs=8000}={}){
  const endpoint=new URL('./version.json',base);

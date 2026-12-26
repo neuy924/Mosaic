@@ -11,42 +11,63 @@ export function outputSize(ratio,longEdge) {
  if(!(rw>0&&rh>0&&Number.isFinite(rw/rh))) throw Error('Invalid ratio');
  return rw>=rh ? [edge,Math.max(1,Math.round(edge*rh/rw))] : [Math.max(1,Math.round(edge*rw/rh)),edge];
 }
-// Use cumulative positions, with one gutter per boundary.
-function segments(start,total,n,gap,weights=Array(n).fill(1)){
- const avail=total-gap*(n-1), sum=weights.reduce((a,b)=>a+b,0);
- if(avail<n)throw Error('Spacing too large for this canvas');
- let cum=0;return weights.map((weight,i)=>{
-  const left=Math.round(avail*cum/sum);cum+=weight;const right=Math.round(avail*cum/sum);
-  return {start:start+left+i*gap,size:right-left};
- });
+// A small hierarchy of weighted row/column groups; leaves are stable panel indices.
+// All templates use the same integer-pixel geometry at preview and export.
+function treeFor(n,layout){
+ const leaf=i=>({i}), group=(id,axis,children,weights)=>({id,axis,children,weights});
+ const leaves=Array.from({length:n},(_,i)=>leaf(i));
+ if(n===1)return leaves[0];
+ if(layout==='columns'||layout==='rows')return group('root',layout==='columns'?'x':'y',leaves);
+ if(layout==='hero-top')return group('root','y',[leaves[0],group('rest','x',leaves.slice(1))],[3,2]);
+ if(layout==='hero-left'||layout==='hero-right'){
+  const rest=group('rest','y',leaves.slice(1)),right=layout==='hero-right';
+  return group('root','x',right?[rest,leaves[0]]:[leaves[0],rest],right?[2,3]:[3,2]);
+ }
+ const cols=Math.ceil(Math.sqrt(n)),rows=Math.ceil(n/cols),children=[];
+ let i=0;
+ for(let row=0;row<rows;row++){
+  const k=Math.ceil((n-i)/(rows-row));
+  children.push(group('row'+row,'x',leaves.slice(i,i+k)));i+=k;
+ }
+ return group('root','y',children);
 }
-export function framesFor({width,height,count,layout='grid',gap=1,margin=2}){
+export function layoutGeometry({width,height,count,layout='grid',gap=1,margin=2,weights={}}){
  if(!Number.isInteger(width)||!Number.isInteger(height)||width<1||height<1||count<1||count>6)throw Error('Invalid dimensions or panel count');
- const short=Math.min(width,height), m=Math.round(short*margin/100), g=Math.round(short*gap/100);
+ const short=Math.min(width,height),m=Math.round(short*margin/100),g=Math.round(short*gap/100);
  const W=width-2*m,H=height-2*m;
  if(W<1||H<1)throw Error('Margin too large');
- const rect=(x,y,w,h)=>({x,y,w,h});
- if(count===1)return [rect(m,m,W,H)];
- if(layout==='columns')return segments(m,W,count,g).map(s=>rect(s.start,m,s.size,H));
- if(layout==='rows')return segments(m,H,count,g).map(s=>rect(m,s.start,W,s.size));
- if(layout==='hero-top'){
-  const [a,b]=segments(m,H,2,g,[3,2]);
-  return [rect(m,a.start,W,a.size),...segments(m,W,count-1,g).map(s=>rect(s.start,b.start,s.size,b.size))];
+ const frames=[],handles=[];
+ function visit(node,r){
+  if(node.i!==undefined){frames[node.i]=r;return;}
+  const {id,axis,children}=node,n=children.length;
+  if(n===1){visit(children[0],r);return;}
+  const x=axis==='x',total=x?r.w:r.h,start=x?r.x:r.y,avail=total-g*(n-1);
+  if(avail<n)throw Error('Spacing too large for this canvas');
+  const raw=weights[id],ws=raw?.length===n&&raw.every(v=>Number.isFinite(v)&&v>0)?raw:node.weights||Array(n).fill(1);
+  const sum=ws.reduce((a,b)=>a+b,0),normalized=ws.map(v=>v/sum);
+  let cumulative=0,last=0;
+  const segments=normalized.map((weight,i)=>{
+   cumulative+=weight;
+   const end=i===n-1?avail:clamp(Math.round(avail*cumulative),last+1,avail-(n-i-1));
+   const seg={start:start+last+i*g,size:end-last};last=end;return seg;
+  });
+  segments.forEach((s,i)=>visit(children[i],x?{x:s.start,y:r.y,w:s.size,h:r.h}:{x:r.x,y:s.start,w:r.w,h:s.size}));
+  for(let i=0;i<n-1;i++){
+   const a=segments[i],b=segments[i+1],boundary=a.start+a.size+g/2;
+   handles.push({id:id+':'+i,group:id,index:i,axis,position:boundary,cross:x?r.y+r.h/2:r.x+r.w/2,
+    crossStart:x?r.y:r.x,crossSize:x?r.h:r.w,available:avail,weights:normalized,pairStart:a.start,pairSize:a.size+b.size,gap:g});
+  }
  }
- if(layout==='hero-left'||layout==='hero-right'){
-  const right=layout==='hero-right';
-  const [a,b]=segments(m,W,2,g,right?[2,3]:[3,2]),hero=right?b:a,rest=right?a:b;
-  return [rect(hero.start,m,hero.size,H),...segments(m,H,count-1,g).map(s=>rect(rest.start,s.start,rest.size,s.size))];
- }
- const cols=Math.ceil(Math.sqrt(count)),rows=Math.ceil(count/cols);
- // Balanced row counts, e.g. 5 => 3 + 2. Last row fills available width.
- const ys=segments(m,H,rows,g),out=[];
- let remaining=count;
- ys.forEach((y,i)=>{
-  const n=Math.ceil(remaining/(rows-i));remaining-=n;
-  segments(m,W,n,g).forEach(x=>out.push(rect(x.start,y.start,x.size,y.size)));
- });
- return out;
+ visit(treeFor(count,layout),{x:m,y:m,w:W,h:H});
+ return {frames,handles};
+}
+export function framesFor(opts){return layoutGeometry(opts).frames;}
+// Only adjacent siblings change. The gutter and every other group stay fixed.
+export function resizeWeights(handle,coordinate){
+ const {index,weights,pairSize,pairStart,gap}=handle;
+ const pair=weights[index]+weights[index+1],min=Math.min(pairSize/2,Math.max(1,pairSize*.12));
+ const fraction=clamp((coordinate-pairStart-gap/2),min,pairSize-min)/pairSize;
+ const out=[...weights];out[index]=pair*fraction;out[index+1]=pair*(1-fraction);return out;
 }
 export function placement(frame,iw,ih,crop={mode:'cover',zoom:1,u:.5,v:.5}){
  const {x,y,w,h}=frame;
@@ -67,3 +88,13 @@ export function panCrop(frame,iw,ih,start,dx,dy){
   v:clamp(p.v-dy*p.sh/frame.h,p.sh/2,1-p.sh/2)};
 }
 export function layoutLabel(id){return LAYOUTS.find(x=>x[0]===id)?.[1]||'Grid';}
+
+// Keep the source point under the moving pinch midpoint when the crop permits.
+export function pinchCrop(frame,iw,ih,start,scale,from,to){
+ const base={...start,mode:'cover',zoom:start.mode==='contain'?1:start.zoom},p=placement(frame,iw,ih,base);
+ const zoom=clamp(base.zoom*scale,1,4),next={...base,zoom};
+ const q=placement(frame,iw,ih,next);
+ const u=p.u+((from.x-frame.x)/frame.w-.5)*p.sw-((to.x-frame.x)/frame.w-.5)*q.sw;
+ const v=p.v+((from.y-frame.y)/frame.h-.5)*p.sh-((to.y-frame.y)/frame.h-.5)*q.sh;
+ return {...next,u:clamp(u,q.sw/2,1-q.sw/2),v:clamp(v,q.sh/2,1-q.sh/2)};
+}

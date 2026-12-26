@@ -8,3 +8,24 @@
 .update-link{font:inherit;font-weight:650;color:var(--accent);border:0;background:transparent;min-height:44px;padding:4px 0 4px 6px;text-align:right}
 .update-status{margin:0 0 6px;line-height:1.45;overflow-wrap:anywhere}
 .session-note #applyUpdate{min-height:44px;font-size:12px;margin-top:4px}
+
+/* Canvas-first editor: no permanent extra panel, and a full-height Focus mode. */
+.top-actions{gap:4px}.top-actions button{white-space:nowrap;padding-inline:10px}
+.work{padding:16px;gap:8px}.preview-wrap{max-width:none}
+.canvas-actions{display:flex;justify-content:center;gap:6px;flex-shrink:0;max-width:100%;width:100%}
+.canvas-actions button{font-size:12px;padding:5px 9px;min-height:44px;background:var(--surface)}
+.canvas-actions button[aria-pressed=true]{background:var(--soft)}
+.empty .outline-button{width:auto;min-width:146px}.thumb-empty{aspect-ratio:1;width:100%;background:#e9e9e4;color:#687469;display:grid;place-items:center;font-size:23px;border:1px dashed #b9bdb5;border-radius:4px}
+#handles{position:absolute;inset:0;pointer-events:none;z-index:4}
+.divider-handle{position:absolute;pointer-events:auto;transform:translate(-50%,-50%);width:44px;height:44px;min-height:44px;padding:0;border:0;background:transparent;touch-action:none;display:grid;place-items:center;cursor:ew-resize}
+.divider-handle::after{content:'';height:29px;width:10px;background:#fff;border:2px solid #335a4c;border-radius:6px;box-shadow:0 1px 5px #0004}
+.divider-handle.horizontal{cursor:ns-resize}.divider-handle.horizontal::after{height:10px;width:29px}
+.focus-mode{height:100dvh;overflow:hidden}.focus-mode .editor{display:flex;flex-direction:column;min-height:0}.focus-mode .work{flex:1;min-height:0;overflow:hidden;padding:7px}.focus-mode .stage{flex:1;min-height:0}.focus-mode .inspector{display:none}.focus-mode .stage-meta{display:none}
+@media(max-width:720px){
+ .topbar{padding:8px 8px;gap:5px}.brand{gap:5px}.brand .mark{width:24px;height:24px}.brand h1{font-size:12px}.brand p{display:none}
+ .top-actions button{font-size:12px;padding:5px 7px}.work{padding:7px 5px 6px;gap:5px}.preview-wrap{width:min(100%,calc(var(--stage-height,68vh)*var(--ratio,1)));max-width:100%}
+ .stage-meta{font-size:10px}.stage-meta span:last-child{display:inline}.stage-meta span+span:before{margin-right:5px}
+ .tabs{position:static;padding:3px 8px}.tabs button{min-height:44px}.panel{padding:10px 12px}
+ .canvas-actions{gap:5px}.canvas-actions button{flex:1;max-width:140px}
+ .focus-mode .topbar{position:static}.focus-mode .work{padding:5px}
+}

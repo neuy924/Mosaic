@@ -10,12 +10,12 @@
 <link rel="icon" href="./icon-192.png">
 <link rel="apple-touch-icon" href="./icon-192.png">
 <link rel="manifest" href="./manifest.webmanifest">
-<link rel="stylesheet" href="./styles.css?v=0.1.0-g1.rc2">
+<link rel="stylesheet" href="./styles.css?v=0.1.1-g1.rc1">
 </head>
 <body>
 <header class="topbar">
   <div class="brand"><div class="mark" aria-hidden="true"><i></i><i></i><i></i></div><div><h1>MOSAIC</h1><p>Prototype · session only</p></div></div>
-  <div class="top-actions"><button class="quiet" id="reset" type="button" disabled>New</button><button class="primary" id="export" type="button" disabled>Export <span aria-hidden="true">↗</span></button></div>
+  <div class="top-actions"><button class="quiet" id="undo" type="button" disabled aria-label="Undo last edit" title="Undo">↶ Undo</button><button class="quiet" id="reset" type="button" disabled>New</button><button class="primary" id="export" type="button" disabled>Export <span aria-hidden="true">↗</span></button></div>
 </header>
 <main class="editor">
   <section class="work" aria-label="Collage preview">
@@ -25,14 +25,21 @@
         <h2>Make a collage</h2>
         <p>Choose up to six photos to get started.</p>
         <button class="primary" id="start" type="button">Add photos</button>
+        <button class="outline-button" id="createGrid" type="button">Create grid first</button>
         <button class="text-button" id="sample" type="button">Try an example</button>
       </div>
       <div id="previewWrap" class="preview-wrap" hidden>
-        <canvas id="preview" width="1000" height="1000" role="img" aria-label="Collage preview. Select an image by tapping its panel or thumbnail."></canvas>
+        <canvas id="preview" width="1000" height="1000" role="img" aria-label="Collage preview. Tap a photo or empty panel; drag or pinch to crop."></canvas>
         <div id="outline" aria-hidden="true"></div>
+        <div id="handles" hidden></div>
       </div>
     </div>
-    <div class="stage-meta" id="stageMeta" hidden><span id="sizeLabel"></span><span id="layoutLabel"></span><span>Drag a selected photo to reframe</span></div>
+    <div class="stage-meta" id="stageMeta" hidden><span id="sizeLabel"></span><span id="layoutLabel"></span><span id="gestureHint">Drag or pinch a photo</span></div>
+    <div class="canvas-actions" id="canvasActions" hidden>
+      <button id="swap" type="button" aria-pressed="false" disabled>⇄ Swap</button>
+      <button id="resizePanels" type="button" aria-pressed="false" disabled>↔ Resize</button>
+      <button id="focus" type="button" aria-pressed="false">⤢ Focus</button>
+    </div>
   </section>
   <aside class="inspector" aria-label="Collage controls">
     <nav class="tabs" aria-label="Editing tools">
@@ -45,14 +52,17 @@
       <div class="panel-heading"><h2>Photos</h2><span id="countLabel">0 / 6</span></div>
       <div id="tray" class="tray"></div>
       <button id="add" type="button" class="outline-button">+ Add photos</button>
+      <button id="replacePhoto" type="button" class="outline-button" hidden>Replace selected photo</button>
       <div class="row reorder"><button id="earlier" type="button" disabled>← Earlier</button><button id="later" type="button" disabled>Later →</button><button id="remove" type="button" disabled>Remove</button></div>
       <input id="files" type="file" accept="image/*,.heic,.heif" multiple hidden>
-      <p class="hint">Select a photo to change its order, or use Crop to reframe it. Images remain in this session.</p>
+      <p class="hint">Tap an empty panel to add a photo. Swap exchanges two panels without changing their sizes.</p>
     </div>
     <div class="panel" id="panel-layout" hidden>
       <div class="panel-heading"><h2>Arrangement</h2></div>
+      <label for="panelCount">Panels</label><select id="panelCount"><option value="1">1 panel</option><option value="2">2 panels</option><option value="3">3 panels</option><option value="4">4 panels</option><option value="5">5 panels</option><option value="6">6 panels</option></select>
       <div id="templates" class="templates"></div>
-      <p class="hint">Changing layouts keeps the photo order and crop settings where possible.</p>
+      <button id="resetSizes" type="button" class="outline-button" disabled>Reset panel sizes</button>
+      <p class="hint">Choose the panel count and arrangement first, or add photos first. Tap an empty panel to fill it.</p>
     </div>
     <div class="panel" id="panel-canvas" hidden>
       <div class="panel-heading"><h2>Canvas</h2></div>
@@ -75,12 +85,12 @@
         <label class="range-label" for="panX">Horizontal position <output id="panXVal">50%</output></label><input id="panX" type="range" min="0" max="100" step="1" value="50">
         <label class="range-label" for="panY">Vertical position <output id="panYVal">50%</output></label><input id="panY" type="range" min="0" max="100" step="1" value="50">
         <button class="outline-button" type="button" id="resetCrop">Reset crop</button>
-        <p class="hint">Drag inside the selected panel, or use these controls. Fit preserves the entire photo.</p>
+        <p class="hint">Drag or pinch inside a photo, or use these controls. Fit preserves the entire photo.</p>
       </div>
     </div>
     <div class="notice" id="notice" role="status" aria-live="polite"></div>
     <div class="session-note">G1 prototype · no autosave yet. Export before closing.
-      <div class="update-row"><span id="buildVersion">v0.1.0-g1.rc2</span><button class="update-link" id="checkUpdate" type="button">Check for updates</button></div>
+      <div class="update-row"><span id="buildVersion">v0.1.1-g1.rc1</span><button class="update-link" id="checkUpdate" type="button">Check for updates</button></div>
       <p class="update-status" id="updateStatus" role="status" aria-live="polite" hidden></p>
       <button class="outline-button" type="button" id="applyUpdate" hidden>Reload to update</button>
     </div>
@@ -104,6 +114,6 @@
    <div class="row" id="readyActions" hidden><button type="button" id="download" class="primary">Download</button><button type="button" id="share" class="outline-button" hidden>Share / Save</button></div>
  </form>
 </dialog>
-<script type="module" src="./app.js?v=0.1.0-g1.rc2"></script>
+<script type="module" src="./app.js?v=0.1.1-g1.rc1"></script>
 </body>
 </html>
